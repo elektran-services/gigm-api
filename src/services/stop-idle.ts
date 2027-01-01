@@ -18,10 +18,11 @@ export async function getStopIdleReport(query: { imei?: unknown; date?: unknown 
   const imei = parseImeiParam(query.imei);
   const date = parseDateParam(query.date, lagosToday());
   const devices = imei ? [await getDeviceByImei(imei)] : await listAccountDevices();
-  const totals = await loadDailyTotals(devices, date);
-  const reportStops = await loadStopEvents(devices, date);
-  const historyByDevice =
-    imei && devices[0] ? await loadHistoryForDevice(devices[0], date) : new Map<number, HistoryStop[]>();
+  const [totals, reportStops, historyByDevice] = await Promise.all([
+    loadDailyTotals(devices, date),
+    loadStopEvents(devices, date),
+    imei && devices[0] ? loadHistoryForDevice(devices[0], date) : Promise.resolve(new Map<number, HistoryStop[]>()),
+  ]);
 
   const vehicles = devices.map((device) =>
     toVehicle(
@@ -75,7 +76,6 @@ function toVehicle(
   const liveSnapshot = buildLiveSnapshot(device);
   const classified = classifyStopIdleEvents({ reportStops, historyStops });
   const idleEvents = appendDailyIdleEvent(classified.idleEvents, dailyRollup, liveSnapshot, date);
-  const error = totals || reportStops.length > 0 || historyStops.length > 0 ? null : "No stop or idle data";
 
   return {
     imei: device.imei,
@@ -86,6 +86,6 @@ function toVehicle(
     idleEvents,
     accOffEvents: classified.accOffEvents,
     idleNote: buildIdleNote(idleEvents, dailyRollup, classified.stopEvents.length + classified.accOffEvents.length),
-    error,
+    error: null,
   };
 }

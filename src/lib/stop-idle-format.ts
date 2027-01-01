@@ -56,7 +56,7 @@ export type StopIdleLiveSnapshot = {
 export type StopIdleVehicle = {
   imei: string;
   deviceName: string;
-  dailyRollup: StopIdleDailyRollup | null;
+  dailyRollup: StopIdleDailyRollup;
   liveSnapshot: StopIdleLiveSnapshot;
   stopEvents: StopIdleEvent[];
   idleEvents: StopIdleEvent[];
@@ -72,12 +72,9 @@ export function msToMinutes(ms: number): number {
   return Math.round((ms / 60000) * 100) / 100;
 }
 
-export function buildDailyRollup(date: string, totals: DailyTotals | undefined): StopIdleDailyRollup | null {
-  if (!totals) {
-    return null;
-  }
-  const engineOnMs = Math.max(0, (totals.engineWorkSec ?? 0) * 1000);
-  const idleMs = Math.max(0, (totals.idleDurationSec ?? 0) * 1000);
+export function buildDailyRollup(date: string, totals: DailyTotals | undefined): StopIdleDailyRollup {
+  const engineOnMs = Math.max(0, (totals?.engineWorkSec ?? 0) * 1000);
+  const idleMs = Math.max(0, (totals?.idleDurationSec ?? 0) * 1000);
   return {
     statisticsDay: date,
     engineOnMs,
@@ -195,11 +192,11 @@ export function classifyStopIdleEvents(options: {
 
 export function appendDailyIdleEvent(
   idleEvents: StopIdleEvent[],
-  dailyRollup: StopIdleDailyRollup | null,
+  dailyRollup: StopIdleDailyRollup,
   liveSnapshot: StopIdleLiveSnapshot,
   reportDate: string,
 ): StopIdleEvent[] {
-  if (!dailyRollup || dailyRollup.idleMs < MIN_IDLE_MS || idleEvents.length > 0) {
+  if (dailyRollup.idleMs < MIN_IDLE_MS || idleEvents.length > 0) {
     return idleEvents;
   }
   if (liveSnapshot.latitude == null || liveSnapshot.longitude == null) {
@@ -225,22 +222,25 @@ export function appendDailyIdleEvent(
 
 export function buildIdleNote(
   idleEvents: StopIdleEvent[],
-  dailyRollup: StopIdleDailyRollup | null,
+  dailyRollup: StopIdleDailyRollup,
   stopCount: number,
 ): string | null {
   if (idleEvents.length > 0) {
     return null;
   }
-  if (dailyRollup && dailyRollup.idleMs > 0) {
+  if (dailyRollup.idleMs > 0) {
     return `Daily idle total is ${Math.round(dailyRollup.idleMs / 60000)} min but no segment breakdown was returned for this day.`;
   }
-  if (dailyRollup && dailyRollup.engineOnMs === 0) {
+  if (dailyRollup.engineOnMs === 0 && stopCount === 0) {
+    return "Vehicle did not move on this day.";
+  }
+  if (dailyRollup.engineOnMs === 0) {
     return "No engine-on time for this day; all parking segments were ACC OFF.";
   }
   if (stopCount > 0) {
     return "Parking segments were ACC OFF with no idle time for this day.";
   }
-  return "No parking or idle data for this day.";
+  return "No idle segments were recorded for this day.";
 }
 
 export function buildStopIdleSummary(vehicles: StopIdleVehicle[]) {
@@ -257,7 +257,8 @@ export function buildStopIdleSummary(vehicles: StopIdleVehicle[]) {
       vehicle.stopEvents.length > 0 ||
       vehicle.idleEvents.length > 0 ||
       vehicle.accOffEvents.length > 0 ||
-      vehicle.dailyRollup != null;
+      vehicle.dailyRollup.engineOnMs > 0 ||
+      vehicle.dailyRollup.idleMs > 0;
     if (hasData) {
       vehiclesWithData += 1;
     }

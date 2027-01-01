@@ -3,6 +3,7 @@ import test from "node:test";
 import { platformTimeToIso, timezoneOffsetHours } from "../src/lib/dates.ts";
 import {
   buildDailyRollup,
+  buildIdleNote,
   classifyStopIdleEvents,
   msToMinutes,
 } from "../src/lib/stop-idle-format.ts";
@@ -84,8 +85,16 @@ test("builds daily rollup keys from engine work and idle totals", () => {
     endAt: "30-12-2026 23:57:04",
   });
 
-  assert.equal(rollup?.statisticsDay, "2026-12-30");
-  assert.equal(rollup?.engineOnMs, 20667000);
-  assert.equal(rollup?.idleMs, 0);
-  assert.equal(rollup?.idlePercent, 0);
+  assert.equal(rollup.statisticsDay, "2026-12-30");
+  assert.equal(rollup.engineOnMs, 20667000);
+  assert.equal(rollup.idleMs, 0);
+  assert.equal(rollup.idlePercent, 0);
+});
+
+test("returns zero rollup and a no-movement note when a vehicle did not move", () => {
+  const rollup = buildDailyRollup("2027-01-01", undefined);
+  assert.equal(rollup.engineOnMs, 0);
+  assert.equal(rollup.idleMs, 0);
+  assert.equal(rollup.idlePercent, null);
+  assert.equal(buildIdleNote([], rollup, 0), "Vehicle did not move on this day.");
 });

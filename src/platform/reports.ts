@@ -6,6 +6,9 @@ import type { DailyTotals, PlatformDevice, StopEvent } from "./types.js";
 import { findDeviceByName } from "./devices.js";
 
 const dailyTotalsCache = new Map<string, { expiresAt: number; totals: Map<number, DailyTotals> }>();
+const stopEventsCache = new Map<string, { expiresAt: number; events: Map<number, StopEvent[]> }>();
+const REPORT_CACHE_MS = 10 * 60 * 1000;
+const REPORT_CONCURRENCY = 4;
 
 const GENERAL_REPORT = 1;
 const STOPS_REPORT = 40;
@@ -21,19 +24,26 @@ export async function loadDailyTotals(
   }
 
   const totals = new Map<number, DailyTotals>();
-  for (const batch of chunk(devices, config.reportBatchSize)) {
+  const batches = await mapPool(chunk(devices, config.reportBatchSize), REPORT_CONCURRENCY, async (batch) => {
     const report = await generateReport(GENERAL_REPORT, batch.map((device) => device.id), date);
+    return { batch, report };
+  });
+
+  for (const { batch, report } of batches) {
     const unused = [...batch];
     for (const item of asArray(asRecord(report).items)) {
-      const mapped = mapDailyTotals(item);
       const device = takeMatchingDevice(unused, item);
-      if (device && mapped) {
-        totals.set(device.id, mapped);
+      if (!device) {
+        continue;
       }
+      totals.set(device.id, mapDailyTotals(item) ?? emptyDailyTotals());
+    }
+    for (const device of unused) {
+      totals.set(device.id, emptyDailyTotals());
     }
   }
 
-  dailyTotalsCache.set(cacheKey, { totals, expiresAt: Date.now() + 10 * 60 * 1000 });
+  dailyTotalsCache.set(cacheKey, { totals, expiresAt: Date.now() + REPORT_CACHE_MS });
   return totals;
 }
 
@@ -41,9 +51,19 @@ export async function loadStopEvents(
   devices: PlatformDevice[],
   date: string,
 ): Promise<Map<number, StopEvent[]>> {
+  const cacheKey = `${date}:${devices.map((device) => device.id).join(",")}`;
+  const cached = stopEventsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.events;
+  }
+
   const events = new Map<number, StopEvent[]>();
-  for (const batch of chunk(devices, Math.min(config.reportBatchSize, 10))) {
+  const batches = await mapPool(chunk(devices, config.reportBatchSize), REPORT_CONCURRENCY, async (batch) => {
     const report = await generateReport(STOPS_REPORT, batch.map((device) => device.id), date);
+    return { batch, report };
+  });
+
+  for (const { batch, report } of batches) {
     const unused = [...batch];
     for (const item of asArray(asRecord(report).items)) {
       const device = takeMatchingDevice(unused, item);
@@ -52,7 +72,12 @@ export async function loadStopEvents(
       }
       events.set(device.id, mapStopRows(item));
     }
+    for (const device of unused) {
+      events.set(device.id, []);
+    }
   }
+
+  stopEventsCache.set(cacheKey, { events, expiresAt: Date.now() + REPORT_CACHE_MS });
   return events;
 }
 
@@ -99,7 +124,7 @@ function takeMatchingDevice(devices: PlatformDevice[], item: unknown): PlatformD
 function mapDailyTotals(item: unknown): DailyTotals | null {
   const totals = asRecord(item).totals;
   if (!totals) {
-    return null;
+    return emptyDailyTotals();
   }
   const stopDuration = asString(totalValue(totals, "stop_duration"));
   const idleDuration = asString(totalValue(totals, "engine_idle"));
@@ -151,4 +176,40 @@ function mapStopRows(item: unknown): StopEvent[] {
       } satisfies StopEvent;
     })
     .filter((event): event is StopEvent => event !== null);
+}
+
+function emptyDailyTotals(): DailyTotals {
+  return {
+    deviceName: "",
+    distanceKm: 0,
+    moveDuration: "0s",
+    moveDurationSec: 0,
+    stopDuration: "0s",
+    stopDurationSec: 0,
+    stopCount: 0,
+    idleDuration: "0s",
+    idleDurationSec: 0,
+    engineWork: "0s",
+    engineWorkSec: 0,
+    topSpeedKph: 0,
+    averageSpeedKph: 0,
+    startAt: null,
+    endAt: null,
+  };
+}
+
+async function mapPool<T, R>(items: T[], concurrency: number, worker: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+
+  async function run(): Promise<void> {
+    while (nextIndex < items.length) {
+      const current = nextIndex;
+      nextIndex += 1;
+      results[current] = await worker(items[current]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => run()));
+  return results;
 }
