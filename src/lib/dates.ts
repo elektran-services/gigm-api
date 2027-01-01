@@ -59,3 +59,50 @@ export function dayWindow(date: string): {
     toTime: "23:59:59",
   };
 }
+
+export function timezoneOffsetHours(timeZone = config.timezone, at = new Date()): number {
+  const stamp = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    timeZoneName: "shortOffset",
+    hour: "2-digit",
+  }).formatToParts(at);
+  const label = stamp.find((part) => part.type === "timeZoneName")?.value ?? "GMT+1";
+  const match = label.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/i);
+  if (!match) {
+    return 1;
+  }
+  const sign = match[1] === "-" ? -1 : 1;
+  const hours = Number(match[2]);
+  const minutes = Number(match[3] ?? 0);
+  return sign * (hours + minutes / 60);
+}
+
+export function platformTimeToIso(value: string | null | undefined): string | null {
+  if (!value) {
+    return null;
+  }
+  const text = value.trim();
+  const offset = formatOffset(timezoneOffsetHours());
+  const ymd = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (ymd) {
+    return toIso(`${ymd[1]}-${ymd[2]}-${ymd[3]}T${ymd[4]}:${ymd[5]}:${ymd[6]}${offset}`);
+  }
+  const dmy = text.match(/^(\d{2})-(\d{2})-(\d{4}) (\d{2}):(\d{2}):(\d{2})$/);
+  if (dmy) {
+    return toIso(`${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4]}:${dmy[5]}:${dmy[6]}${offset}`);
+  }
+  return toIso(text);
+}
+
+function formatOffset(hours: number): string {
+  const sign = hours < 0 ? "-" : "+";
+  const absolute = Math.abs(hours);
+  const whole = Math.floor(absolute);
+  const minutes = Math.round((absolute - whole) * 60);
+  return `${sign}${String(whole).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+function toIso(value: string): string | null {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}

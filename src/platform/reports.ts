@@ -146,6 +146,8 @@ function mapStopRows(item: unknown): StopEvent[] {
         address: stripHtml(location),
         latitude: point.latitude,
         longitude: point.longitude,
+        speedKmh: parseSpeedKph(record.speed_max) ?? parseSpeedKph(record.speed_avg),
+        status: asString(record.status),
       } satisfies StopEvent;
     })
     .filter((event): event is StopEvent => event !== null);

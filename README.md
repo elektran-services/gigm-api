@@ -17,10 +17,12 @@ A single-IMEI mileage response uses the same keys as the previous GIG mileage AP
 
 Stop and idle:
 
-- `GET /api/stop-idle` returns today's stop and idle summary for every device
-- `GET /api/stop-idle?date=YYYY-MM-DD` returns that day's summary for every device
-- `GET /api/stop-idle?imei=DEVICE_IMEI` returns one device, including stop and idle events
+- `GET /api/stop-idle` returns today's stop and idle report for every device
+- `GET /api/stop-idle?date=YYYY-MM-DD` returns that day's report for every device
+- `GET /api/stop-idle?imei=DEVICE_IMEI` returns one device, including stop, idle, and ACC-off events
 - `GET /api/stop-idle?imei=DEVICE_IMEI&date=YYYY-MM-DD` returns one device for that day, including events
+
+A stop and idle response uses the same keys as the previous GIG idle/stop API, including `status`, `cause`, `generatedAt`, `reportDate`, `timezone`, `filters`, `summary`, `vehicles`, `dailyRollup`, `liveSnapshot`, `stopEvents`, `idleEvents`, and `accOffEvents`. A single-IMEI response also includes `filteredByImei`.
 
 Dates use Africa/Lagos. If `date` is omitted on stop and idle, the server uses today.
 

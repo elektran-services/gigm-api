@@ -44,8 +44,14 @@ export type StopEvent = {
   address: string | null;
   latitude: number | null;
   longitude: number | null;
+  speedKmh: number | null;
+  status: string | null;
 };
 
 export type HistoryStop = StopEvent & {
   ignitionOn: boolean | null;
+  endLatitude: number | null;
+  endLongitude: number | null;
+  distanceKm: number | null;
+  engineWorkSec: number | null;
 };
