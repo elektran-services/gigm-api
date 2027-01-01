@@ -9,9 +9,11 @@ The server reads fleet data from the SafePRO tracking platform and publishes JSO
 Mileage:
 
 - `GET /api/mileage` returns current odometer mileage for every device on the account
-- `GET /api/mileage?imei=DEVICE_IMEI` returns one device
+- `GET /api/mileage?imei=DEVICE_IMEI` returns one device in the GIG mileage format, including the legacy top-level keys
 - `GET /api/mileage?date=YYYY-MM-DD` returns distance travelled that day for every device
 - `GET /api/mileage?imei=DEVICE_IMEI&date=YYYY-MM-DD` returns one device for that day
+
+A single-IMEI mileage response uses the same keys as the previous GIG mileage API, including `longitude`, `latitude`, `speed`, `device`, `time`, `cumulativeDistance`, `vehicles`, `scheduledMaintenance`, and `preventiveMaintenance`.
 
 Stop and idle:
 

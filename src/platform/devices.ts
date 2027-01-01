@@ -74,7 +74,20 @@ function mapDevice(item: Record<string, unknown>): PlatformDevice | null {
     latitude: asNumber(item.lat),
     longitude: asNumber(item.lng),
     speedKph: asNumber(item.speed),
+    course: asNumber(item.course),
+    address: cleanPlaceholder(asString(item.address)),
     lastUpdate: asString(item.time),
+    timestamp: asNumber(item.timestamp),
     online: asString(item.online),
+    engineStatus: cleanPlaceholder(asString(item.engine_status)),
+    stopDuration: asString(item.stop_duration),
+    protocol: cleanPlaceholder(asString(item.protocol)),
   };
+}
+
+function cleanPlaceholder(value: string | null): string | null {
+  if (!value || value === "-") {
+    return null;
+  }
+  return value;
 }

@@ -6,8 +6,14 @@ export type PlatformDevice = {
   latitude: number | null;
   longitude: number | null;
   speedKph: number | null;
+  course: number | null;
+  address: string | null;
   lastUpdate: string | null;
+  timestamp: number | null;
   online: string | null;
+  engineStatus: string | null;
+  stopDuration: string | null;
+  protocol: string | null;
 };
 
 export type DailyTotals = {
